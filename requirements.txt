@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+python-multipart
+pydantic
+sqlalchemy
+pytesseract
+pdfplumber
+pdf2image
+python-docx
+spacy
+Pillow
+pytextrank
+# For spacy model download, we might need to run a command later
