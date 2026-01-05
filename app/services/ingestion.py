@@ -41,5 +41,6 @@ def save_upload(file: UploadFile) -> dict:
         "filename": file.filename,
         "file_path": file_path,
         "file_type": file_ext.replace(".", "").upper(),
+        "extension": file_ext,
         "status": "UPLOADED"
     }

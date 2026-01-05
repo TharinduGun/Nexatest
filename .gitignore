@@ -205,3 +205,10 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Project Specific
+uploads/
+jobs/
+test_doc.*
+test_doc.docx
+test_doc.txt
