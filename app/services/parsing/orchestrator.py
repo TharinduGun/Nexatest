@@ -15,7 +15,7 @@ class Orchestrator:
         self.entities = EntityExtractor()
         self.summarizer = Summarizer()
 
-    def process(self, file_path: str, file_type: str):
+    def process(self, job_id: str, file_path: str, file_type: str):
         # 1. Parsing Strategy
         content = {}
         
@@ -28,7 +28,7 @@ class Orchestrator:
         elif file_type == ".PDF":
             try:
                 # Try Docling first
-                content = self.docling.parse(file_path)
+                content = self.docling.parse(file_path, job_id)
                 method = "docling"
                 
                 # Simple Quality Check: If text is very short, maybe it's scanned?
@@ -45,9 +45,11 @@ class Orchestrator:
             # Default fallback for others (like docx if docling supports it, or specific parser)
             # Docling supports many formats, let's try it
             try:
-                content = self.docling.parse(file_path)
+                content = self.docling.parse(file_path, job_id)
                 method = "docling"
-            except:
+                method = "docling"
+            except Exception as e:
+                print(f"Parsing failed for {file_path}: {e}")
                 content = {"text": "Unsupported format or parsing failed."}
                 method = "failed"
 

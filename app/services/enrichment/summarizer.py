@@ -1,26 +1,37 @@
-import spacy
-import pytextrank
+from transformers import pipeline
+import warnings
+
+# Suppress warnings that might clutter logs
+warnings.filterwarnings("ignore")
 
 class Summarizer:
-    def __init__(self, model="en_core_web_sm"):
-        # Load spaCy model and add TextRank
+    def __init__(self, model="sshleifer/distilbart-cnn-12-6"):
+        # Initialize the summarization pipeline
+        # "cpu" is -1 in device map for transformers, but pipeline handles it.
         try:
-            self.nlp = spacy.load(model)
-        except OSError:
-            from spacy.cli import download
-            download(model)
-            self.nlp = spacy.load(model)
-            
-        self.nlp.add_pipe("textrank")
+            print(f"Loading Summarization Model: {model}...")
+            self.summarizer = pipeline("summarization", model=model)
+            print("Summarization Model Loaded.")
+        except Exception as e:
+            print(f"Failed to load summarization model: {e}")
+            self.summarizer = None
 
-    def summarize(self, text: str, limit_sentences=5):
-        doc = self.nlp(text)
-        # Check if text is too short
-        if len(list(doc.sents)) < limit_sentences:
+    def summarize(self, text: str, max_length=150, min_length=30):
+        if not self.summarizer:
+            return "Summarizer not available."
+            
+        # Basic check for text length
+        if len(text.strip()) < 100:
             return text
             
-        summary_sentences = []
-        for sent in doc._.textrank.summary(limit_sentences=limit_sentences):
-            summary_sentences.append(sent.text)
-            
-        return " ".join(summary_sentences)
+        # Transformers have token limits (usually 1024 tokens ~ 3000-4000 chars). 
+        # We must truncate. A simple char limit is safest for now.
+        clean_text = text.replace("\n", " ")[:3500]
+        
+        # Summarize
+        try:
+            summary = self.summarizer(clean_text, max_length=max_length, min_length=min_length, do_sample=False, truncation=True)
+            return summary[0]['summary_text']
+        except Exception as e:
+            print(f"Summarization failed: {e}")
+            return "Summarization failed."

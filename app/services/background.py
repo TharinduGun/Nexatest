@@ -37,7 +37,7 @@ async def process_document_job(job_id: str):
         
         # Run Orchestrator (CPU bound, should run in threadpool ideally, but simple await for now)
         # Using to_thread for blocking IO/CPU work
-        result = await asyncio.to_thread(orchestrator.process, file_path, job.metadata.extension)
+        result = await asyncio.to_thread(orchestrator.process, job.job_id, file_path, job.metadata.extension)
         
         # Update Job with Result
         job.status = JobStatus.COMPLETED
