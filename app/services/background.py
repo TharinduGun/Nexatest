@@ -1,51 +1,76 @@
 from app.services.storage import job_store
-from app.models.job import Job, JobStatus
+from app.models.sql_models import JobStatus
 from app.services.parsing.orchestrator import Orchestrator
-import asyncio
-import os
+import logging
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 orchestrator = Orchestrator()
 
-async def process_document_job(job_id: str):
+def process_document_job(job_id: str):
     """
     Background worker function to process the document.
+    Runs in a threadpool (because it's a sync function).
     """
-    job = await job_store.get_job(job_id)
+    logger.info(f"Starting job {job_id}")
+    job = job_store.get_job(job_id)
     if not job:
-        print(f"Job {job_id} not found")
+        logger.error(f"Job {job_id} not found")
         return
 
     try:
         # Update status to PROCESSING
         job.status = JobStatus.PROCESSING
-        await job_store.update_job(job)
+        job_store.update_job(job)
 
-        # Get file path
-        # Assuming we can reconstruct it or stored it. 
-        # In ingestion we stored file_path in storage but didn't save it in Job model explicitly?
-        # Ah, we saved filename. Let's assume standard upload dir.
-        # Ideally we should store full path in Job metadata or reconstruct it.
-        # Let's fix ingestion to store "file_path" in metadata or just look in uploads/
+        # Get Document info from DB
+        doc = job_store.get_job_document(job.id)
+        if not doc:
+            raise ValueError("No document associated with this job.")
+
+        # Run Orchestrator
+        # process method expects (job_id, file_path, file_type)
+        logger.info(f"Processing file: {doc.file_path}")
+        result = orchestrator.process(str(job.id), doc.file_path, doc.extension)
         
-        # NOTE: For now, reconstructing from ID + Extension in basic ingestion logic
-        # But we need the actual path.
-        # Let's assume we can find it in "uploads/" + job.file_id + extension
+        # Extract Results
+        content = result.get("content", {})
+        enrichment = result.get("enrichment", {})
         
-        upload_dir = "uploads"
-        # We need the extension to find the file.
-        file_path = os.path.join(upload_dir, f"{job.file_id}{job.metadata.extension}")
+        summary = enrichment.get("summary", "")
+        features = enrichment.get("features", {})
         
-        # Run Orchestrator (CPU bound, should run in threadpool ideally, but simple await for now)
-        # Using to_thread for blocking IO/CPU work
-        result = await asyncio.to_thread(orchestrator.process, job.job_id, file_path, job.metadata.extension)
+        chunks = features.get("chunks", [])
+        keywords = features.get("keywords", [])
+        entities = features.get("entities", [])
         
-        # Update Job with Result
+        # From content (Docling output)
+        images = content.get("images", []) # List of {image_path, ...}
+        tables = content.get("tables", []) # List of {data, ...}
+        
+        # Save to DB
+        job_store.save_enrichment_results(
+            doc_id=doc.id,
+            summary=summary,
+            chunks=chunks,
+            images=images,
+            tables=tables,
+            keywords=keywords,
+            entities=entities
+        )
+        
+        # Update Job Status
         job.status = JobStatus.COMPLETED
-        job.result = result
-        await job_store.update_job(job)
+        job_store.update_job(job)
+        logger.info(f"Job {job_id} completed successfully.")
         
     except Exception as e:
+        logger.exception(f"Job {job_id} failed: {e}")
+        print(f"CRITICAL ERROR in JOB {job_id}: {e}") # Print for immediate visibility
         job.status = JobStatus.FAILED
         job.error = str(e)
-        await job_store.update_job(job)
+        job_store.update_job(job)
+
 

@@ -60,6 +60,19 @@ class Orchestrator:
         summary = ""
         
         if extracted_text and len(extracted_text) > 20:
+             # Basic Chunking (Paragraph based for now)
+             chunks = []
+             for i, chunk_text in enumerate(extracted_text.split("\n\n")):
+                 if len(chunk_text.strip()) > 10:
+                     chunks.append({
+                         "text": chunk_text.strip(),
+                         "chunk_index": i,
+                         "section_title": None, # Future: Docling structure
+                         "page_start": None,
+                         "page_end": None
+                     })
+             features["chunks"] = chunks
+             
              features["keywords"] = self.keywords.extract(extracted_text)
              features["entities"] = self.entities.extract(extracted_text)
              summary = self.summarizer.summarize(extracted_text)
