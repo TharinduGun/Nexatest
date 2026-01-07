@@ -2,8 +2,7 @@ import spacy
 
 class EntityExtractor:
     def __init__(self, model="en_core_web_sm"):
-        # We assume the model is installed. 
-        # If not, we might need to download it in setup.
+        # model must me installed before use
         try:
             self.nlp = spacy.load(model)
         except OSError:
@@ -13,10 +12,22 @@ class EntityExtractor:
 
     def extract(self, text: str):
         doc = self.nlp(text)
-        entities = []
+        from collections import Counter
+        # Key: (text, label), Value: count
+        entity_counts = Counter()
+        
         for ent in doc.ents:
-            entities.append({
-                "text": ent.text,
-                "label": ent.label_
+            # Normalize text slightly (strip)
+            clean_text = ent.text.strip()
+            if len(clean_text) > 1:
+                entity_counts[(clean_text, ent.label_)] += 1
+                
+        results = []
+        for (text, label), count in entity_counts.items():
+            results.append({
+                "text": text,
+                "label": label,
+                "count": count
             })
-        return entities
+            
+        return results

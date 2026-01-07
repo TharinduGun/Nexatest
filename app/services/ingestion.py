@@ -1,4 +1,3 @@
-import shutil
 import uuid
 import os
 from fastapi import UploadFile, HTTPException
@@ -30,11 +29,19 @@ def save_upload(file: UploadFile) -> dict:
     unique_filename = f"{file_id}{file_ext}"
     file_path = os.path.join(UPLOAD_DIR, unique_filename)
     
+    import hashlib
+    sha256_hash = hashlib.sha256()
+
     try:
         with open(file_path, "wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
+            # Read in chunks to avoid memory issues and calc hash
+            while chunk := file.file.read(4096):
+                sha256_hash.update(chunk)
+                buffer.write(chunk)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Could not save file: {str(e)}")
+
+    file_size = os.path.getsize(file_path)
 
     return {
         "file_id": file_id,
@@ -42,5 +49,7 @@ def save_upload(file: UploadFile) -> dict:
         "file_path": file_path,
         "file_type": file_ext.replace(".", "").upper(),
         "extension": file_ext,
+        "file_size_bytes": file_size,
+        "sha256": sha256_hash.hexdigest(),
         "status": "UPLOADED"
     }

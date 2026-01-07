@@ -212,3 +212,4 @@ jobs/
 test_doc.*
 test_doc.docx
 test_doc.txt
+docs/
