@@ -104,13 +104,7 @@ API runs at: `http://localhost:8000`
 2. Use `/upload` to send a file.
 3. Use `/jobs/{id}` to check results.
 
-### Option B: Test Script
 
-Run the automated verification script:
-
-```powershell
-python verify_migration.py
-```
 
 ---
 
